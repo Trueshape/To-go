@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title maps-itinerary
+title To go
 cd /d "%~dp0"
 
 set "PYCMD="
