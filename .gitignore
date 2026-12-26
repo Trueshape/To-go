@@ -12,3 +12,4 @@ out/
 /*.html
 saved-list*.html
 .DS_Store
+tools/

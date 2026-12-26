@@ -95,6 +95,7 @@ def extract_from_browser(
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=not headful,
+            channel="msedge" if os.name == "nt" else None,  # already on every Windows: no Chromium to download
             args=["--disable-blink-features=AutomationControlled", "--lang=en-US"],
         )
         ctx = browser.new_context(

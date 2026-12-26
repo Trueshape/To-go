@@ -389,6 +389,7 @@ def extract_from_browser(
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=not headful,
+            channel="msedge" if os.name == "nt" else None,  # already on every Windows: no Chromium to download
             args=["--disable-blink-features=AutomationControlled", "--lang=en-US"],
         )
         ctx = browser.new_context(
@@ -2379,7 +2380,7 @@ def _job_worker(job_id: str, url: str, opts: dict) -> None:
     try:
         job["msg"] = "Apro il link..."
         real = resolve_list_url(url)
-        job["msg"] = "Leggo la lista (Chromium headless apre e clicca ogni luogo - qualche minuto)..."
+        job["msg"] = "Leggo la lista (un browser invisibile apre e clicca ogni luogo - qualche minuto)..."
         places = extract_from_browser(real, headful=False)
         if not places:
             raise RuntimeError(

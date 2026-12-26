@@ -45,11 +45,13 @@ you can always skip scraping and feed a hand-made JSON file instead.
 
 ## Install
 
+On Windows just double click `To go.bat`: the first time it downloads Python and the libraries into `tools/`.
+
 ```bash
 pip install -e .
 # only if you want to scrape a live URL:
 pip install -e ".[browser]"
-python -m playwright install chromium
+python -m playwright install chromium   # not on Windows: it uses Edge
 ```
 
 ## Use

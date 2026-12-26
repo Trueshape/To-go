@@ -1,7 +1,9 @@
+import os
 import re
 
-SRC = r"D:\AI\Projects\To go\maps_itinerary"
-OUT = r"D:\AI\Projects\To go\maps_itinerary_standalone.py"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "maps_itinerary")
+OUT = os.path.join(HERE, "maps_itinerary_standalone.py")
 
 ORDER = ["model.py", "extract.py", "plan.py", "render.py", "webapp.py", "cli.py"]
 
