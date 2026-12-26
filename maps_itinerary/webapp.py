@@ -9,8 +9,11 @@ itinerary when it's done.
 from __future__ import annotations
 
 import http.server
+import os
 import re
 import threading
+import time
+import traceback
 import urllib.parse
 import uuid
 import webbrowser
@@ -22,10 +25,34 @@ from .plan import PlanConfig, build_itinerary
 from .render import to_html
 
 _JOBS: dict[str, dict] = {}
+_LOG_FILE = os.path.abspath("to-go.log")
+
+
+def _log(text: str, error: bool = False) -> None:
+    """Events and errors, shown live at /log."""
+    line = time.strftime("%Y-%m-%d %H:%M:%S  ") + ("ERRORE " if error else "") + text.replace("\n", "\n    ")
+    try:
+        if os.path.exists(_LOG_FILE) and os.path.getsize(_LOG_FILE) > 200_000:
+            kept = _read_log()[-100_000:].partition("\n")[2]
+            with open(_LOG_FILE, "w", encoding="utf-8") as fh:
+                fh.write(kept)
+        with open(_LOG_FILE, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass  # the log must never stop the program
+
+
+def _read_log() -> str:
+    try:
+        with open(_LOG_FILE, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
 
 
 def _job_worker(job_id: str, url: str, opts: dict) -> None:
     job = _JOBS[job_id]
+    _log(f"Itinerario avviato: {url}")
     try:
         job["msg"] = "Apro il link..."
         real = resolve_list_url(url)
@@ -38,6 +65,7 @@ def _job_worker(job_id: str, url: str, opts: dict) -> None:
             )
 
         job["msg"] = f"{len(places)} luoghi trovati. Filtro e pianifico..."
+        _log(f"{len(places)} luoghi trovati")
         api_key = None  # keep the web UI dependency-free: no Places/Routes API calls
         enricher = Enricher(api_key=api_key, cache_dir=".cache")
         fr = apply_filters(places, FilterConfig(include_closed=opts["include_closed"]))
@@ -61,18 +89,20 @@ def _job_worker(job_id: str, url: str, opts: dict) -> None:
         )
         it.skipped_no_coords = [p.name for p in fr.no_coords]
         job.update(status="done", html=to_html(it))
+        _log(f"Itinerario pronto: {title}")
     except BaseException as e:  # noqa: BLE001 - report to the page, don't just die silently
         job.update(status="error", msg=f"{type(e).__name__}: {e}")
+        _log(traceback.format_exc().strip(), error=True)
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # keep the console quiet
         pass
 
-    def _send(self, body: str | bytes, status: int = 200) -> None:
+    def _send(self, body: str | bytes, status: int = 200, kind: str = "text/html") -> None:
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -81,6 +111,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/":
             self._send(_FORM_PAGE)
+        elif path == "/log":
+            self._send(_LOG_PAGE)
+        elif path == "/log.txt":
+            self._send(_read_log(), kind="text/plain")
         elif path.startswith("/status/"):
             job = _JOBS.get(path.rsplit("/", 1)[-1])
             if not job:
@@ -173,7 +207,36 @@ button{padding:11px 22px;font:inherit;background:#b4472e;color:#fff;border:0;bor
   <button type="submit">Genera itinerario</button>
   <p class="hint">La prima volta ci vogliono 3-4 minuti: apre un browser invisibile e clicca ogni luogo della lista per leggerne foto e coordinate.</p>
 </form>
+<p class="hint"><a href="/log" style="color:#b4472e">Log eventi ed errori</a></p>
 </body></html>"""
+
+
+_LOG_PAGE = """<!doctype html><html lang="it"><head><meta charset="utf-8">
+<title>Log - maps-itinerary</title>
+<style>body{font:16px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  max-width:1000px;margin:40px auto;padding:0 20px;background:#f6f5f2;color:#1c1b18}
+h1{font-size:22px}a{color:#b4472e}
+pre{background:#fff;border:1px solid #d8d3c8;border-radius:8px;padding:12px;height:70vh;overflow:auto;
+  font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre:empty::before{content:"Il log \u00e8 vuoto.";color:#888}</style></head><body>
+<h1>Log eventi ed errori</h1>
+<pre id="log" tabindex="0" role="log"></pre>
+<p><a href="/">&larr; torna al modulo</a></p>
+<script>
+// follows the last line, unless the user scrolled up
+async function refresh() {
+  const box = document.getElementById("log");
+  try {
+    const text = await (await fetch("/log.txt")).text();
+    if (text === box.textContent) return;
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.textContent = text;
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  } catch (e) { /* next round */ }
+}
+refresh();
+setInterval(refresh, 1000);
+</script></body></html>"""
 
 
 def _page(message: str, *, refresh: bool, ok: bool = True) -> str:
@@ -201,6 +264,7 @@ def _esc(s: str) -> str:
 
 def run_server(port: int = 8765) -> None:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), _Handler)
+    _log("Programma aperto")
     url = f"http://127.0.0.1:{port}/"
     print(f"Apro {url} nel browser - lascia questa finestra aperta (Ctrl+C per chiudere).")
     threading.Timer(0.5, lambda: webbrowser.open(url)).start()

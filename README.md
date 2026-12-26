@@ -46,6 +46,7 @@ you can always skip scraping and feed a hand-made JSON file instead.
 ## Install
 
 On Windows just double click `To go.bat`: the first time it downloads Python and the libraries into `tools/`.
+The page has a live log of events and errors at `/log` (saved in `to-go.log`).
 
 ```bash
 pip install -e .
