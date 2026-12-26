@@ -22,7 +22,7 @@ from . import extract as _extract
 from .extract import Enricher, extract_from_browser, resolve_list_url
 from .model import FilterConfig, apply_filters
 from .plan import PlanConfig, build_itinerary
-from .render import to_html
+from .render import _ICON_SVG, to_html
 
 _JOBS: dict[str, dict] = {}
 _LOG_FILE = os.path.abspath("to-go.log")
@@ -115,6 +115,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._send(_LOG_PAGE)
         elif path == "/log.txt":
             self._send(_read_log(), kind="text/plain")
+        elif path == "/favicon.ico":
+            self._send(_ICON_SVG, kind="image/svg+xml")
         elif path.startswith("/status/"):
             job = _JOBS.get(path.rsplit("/", 1)[-1])
             if not job:

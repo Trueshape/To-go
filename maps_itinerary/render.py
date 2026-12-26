@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import urllib.parse
 import pathlib
 import re
 
@@ -75,6 +76,18 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:40] or "x"
 
 
+_ICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="14" fill="#0b6e4f"/>'
+    '<path d="M15 50h25a9 9 0 0 0 0-18H25a9 9 0 0 1 0-18h9" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<circle cx="14" cy="50" r="7" fill="#ffd23f"/>'
+    '<path d="M48 27c-7-8-9-11-9-14a9 9 0 0 1 18 0c0 3-2 6-9 14z" fill="#ff5a5f"/>'
+    '<circle cx="48" cy="13" r="3.5" fill="#fff"/>'
+    '</svg>'
+)
+_ICON = f'<link rel="icon" href="data:image/svg+xml,{urllib.parse.quote(_ICON_SVG)}">'
+
+
 def to_html(it: Itinerary) -> str:
     """Self-contained interactive planner: toggles for generic / closed places,
     per-stop enable-disable and actual-arrival time, add-a-Maps-link, editable
@@ -133,7 +146,7 @@ def to_html(it: Itinerary) -> str:
     return (
         "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"<title>{html.escape(it.title)}</title><style>{_APP_CSS}</style></head><body>"
+        f"{_ICON}<title>{html.escape(it.title)}</title><style>{_APP_CSS}</style></head><body>"
         "<div id=\"app\"></div>"
         f"<script id=\"ITIN\" type=\"application/json\">{payload}</script>"
         f"<script>{_APP_JS}</script></body></html>"
